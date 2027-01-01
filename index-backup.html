@@ -1,0 +1,181 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carrom Auto Aim Practice</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#151923;color:white;
+ font-family:Arial;text-align:center;padding:15px
+}
+h2{color:#ffd45c}
+.board{
+ width:min(92vw,390px);height:min(92vw,390px);
+ margin:15px auto;background:#d49a55;
+ border:12px solid #74421f;border-radius:8px;
+ position:relative;box-shadow:0 0 15px #000;
+ touch-action:none;
+}
+.inner{
+ position:absolute;inset:18px;border:3px solid #743d20;
+}
+.circle{
+ position:absolute;width:100px;height:100px;
+ border:2px solid #743d20;border-radius:50%;
+ left:50%;top:50%;transform:translate(-50%,-50%);
+}
+.pocket{
+ position:absolute;width:27px;height:27px;
+ background:#171717;border-radius:50%;
+}
+.p1{top:0;left:0}.p2{top:0;right:0}
+.p3{bottom:0;left:0}.p4{bottom:0;right:0}
+.coin{
+ position:absolute;width:22px;height:22px;
+ border-radius:50%;border:2px solid #633a20;
+ background:#eee;transform:translate(-50%,-50%);
+ z-index:3;cursor:grab;
+}
+#striker{
+ width:29px;height:29px;background:#278bff;
+ border:3px solid white;z-index:4;
+}
+canvas{
+ position:absolute;inset:0;width:100%;height:100%;
+ pointer-events:none;z-index:2
+}
+.controls{max-width:390px;margin:auto}
+button{
+ padding:12px 18px;margin:5px;border:0;
+ border-radius:8px;background:#ffc94d;
+ font-weight:bold
+}
+input{width:90%;margin:12px}
+</style>
+</head>
+<body>
+<h2>🎯 CARROM AUTO AIM</h2>
+<p>নিজের Carrom Practice Board</p>
+
+<div class="board" id="board">
+ <div class="inner">
+  <div class="circle"></div>
+  <div class="pocket p1"></div>
+  <div class="pocket p2"></div>
+  <div class="pocket p3"></div>
+  <div class="pocket p4"></div>
+ </div>
+ <canvas id="lines"></canvas>
+ <div class="coin" id="striker"></div>
+ <div class="coin" style="left:50%;top:35%;background:#e6bd42"></div>
+ <div class="coin" style="left:42%;top:44%"></div>
+ <div class="coin" style="left:58%;top:44%"></div>
+ <div class="coin" style="left:50%;top:53%;background:#222"></div>
+ <div class="coin" style="left:35%;top:57%"></div>
+ <div class="coin" style="left:65%;top:57%"></div>
+</div>
+
+<div class="controls">
+ <p>🎯 Aim Angle: <span id="angle">0</span>°</p>
+ <input id="slider" type="range" min="0" max="360" value="0">
+ <br>
+ <button onclick="autoAim()">AUTO AIM</button>
+ <button onclick="rotate()">ROTATE</button>
+ <button onclick="reset()">RESET</button>
+ <p id="status">Target নির্বাচন করে Auto Aim চাপো</p>
+</div>
+
+<script>
+const board=document.getElementById("board");
+const striker=document.getElementById("striker");
+const canvas=document.getElementById("lines");
+const ctx=canvas.getContext("2d");
+const slider=document.getElementById("slider");
+let angle=0,target=null;
+let sx=50,sy=82;
+
+function size(){
+ canvas.width=board.clientWidth;
+ canvas.height=board.clientHeight;
+ draw();
+}
+function draw(){
+ let w=canvas.width,h=canvas.height;
+ ctx.clearRect(0,0,w,h);
+ let a=angle*Math.PI/180;
+ let x=sx*w/100,y=sy*h/100;
+ let ex=x+Math.cos(a)*w;
+ let ey=y-Math.sin(a)*h;
+ ctx.strokeStyle="#00ff80";
+ ctx.lineWidth=2;
+ ctx.setLineDash([8,5]);
+ ctx.beginPath();ctx.moveTo(x,y);
+ ctx.lineTo(ex,ey);ctx.stroke();
+ ctx.setLineDash([]);
+ if(target){
+  let tx=target.offsetLeft+11;
+  let ty=target.offsetTop+11;
+  ctx.strokeStyle="#00eaff";
+  ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x,y);
+  ctx.lineTo(tx,ty);ctx.stroke();
+ }
+}
+function update(){
+ striker.style.left=sx+"%";
+ striker.style.top=sy+"%";
+ slider.value=angle;
+ document.getElementById("angle").textContent=Math.round(angle);
+ draw();
+}
+slider.oninput=()=>{
+ angle=Number(slider.value);update();
+};
+function autoAim(){
+ let coins=[...document.querySelectorAll(".coin:not(#striker)")];
+ if(!coins.length)return;
+ let w=board.clientWidth,h=board.clientHeight;
+ let x=sx*w/100,y=sy*h/100;
+ let nearest=coins.sort((a,b)=>{
+  let ax=a.offsetLeft+11-x,ay=a.offsetTop+11-y;
+  let bx=b.offsetLeft+11-x,by=b.offsetTop+11-y;
+  return Math.hypot(ax,ay)-Math.hypot(bx,by);
+ })[0];
+ target=nearest;
+ let dx=nearest.offsetLeft+11-x;
+ let dy=nearest.offsetTop+11-y;
+ angle=(Math.atan2(-dy,dx)*180/Math.PI+360)%360;
+ update();
+ document.getElementById("status").textContent="Nearest coin selected";
+}
+function rotate(){
+ angle=(angle+5)%360;update();
+}
+function reset(){
+ angle=0;target=null;sx=50;sy=82;update();
+ document.getElementById("status").textContent="Reset complete";
+}
+let dragging=null;
+board.addEventListener("pointerdown",e=>{
+ let el=e.target.closest(".coin");
+ if(el)dragging=el;
+});
+board.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+ let r=board.getBoundingClientRect();
+ let x=(e.clientX-r.left)/r.width*100;
+ let y=(e.clientY-r.top)/r.height*100;
+ dragging.style.left=Math.max(5,Math.min(95,x))+"%";
+ dragging.style.top=Math.max(5,Math.min(95,y))+"%";
+ if(dragging===striker){sx=parseFloat(dragging.style.left);sy=parseFloat(dragging.style.top)}
+ draw();
+});
+window.addEventListener("pointerup",()=>dragging=null);
+window.addEventListener("resize",size);
+size();update();
+</script>
+</body>
+</html>

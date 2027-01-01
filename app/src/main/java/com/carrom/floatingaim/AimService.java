@@ -49,14 +49,30 @@ public class AimService extends Service {
 
         Paint paint = new Paint(3);
 
-        float angle = -1.57f;
+        float strikerX = 150;
+        float strikerY = 265;
         float targetX = 150;
-        float targetY = 120;
+        float targetY = 135;
 
-        boolean movingTarget = false;
+        int moving = 0;
+
+        final float R = 12;
+        final float SR = 15;
+
+        float[][] pockets = {
+            {35,70}, {265,70},
+            {35,288}, {265,288}
+        };
 
         AimView(Context c) {
             super(c);
+        }
+
+        void circle(Canvas c, float x, float y,
+                    float r, int color) {
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.FILL);
+            c.drawCircle(x,y,r,paint);
         }
 
         void line(Canvas c, float x1, float y1,
@@ -69,124 +85,159 @@ public class AimService extends Service {
             paint.setStyle(Paint.Style.FILL);
         }
 
+        int nearestPocket() {
+            int best = 0;
+            float distance = Float.MAX_VALUE;
+
+            for (int i=0; i<pockets.length; i++) {
+                float d = (float)Math.hypot(
+                    pockets[i][0]-targetX,
+                    pockets[i][1]-targetY
+                );
+
+                if (d < distance) {
+                    distance = d;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             super.onDraw(c);
 
-            paint.setStyle(Paint.Style.FILL);
+            // Panel
             paint.setColor(Color.rgb(20,25,40));
             c.drawRoundRect(0,0,300,340,22,22,paint);
 
             paint.setColor(Color.WHITE);
-            paint.setTextSize(18);
-            c.drawText("CARROM AIM PRO",15,28,paint);
+            paint.setTextSize(17);
+            c.drawText("CARROM AIM PRO",15,29,paint);
 
-            paint.setColor(Color.RED);
-            c.drawCircle(278,20,13,paint);
-
+            circle(c,278,20,13,Color.RED);
             paint.setColor(Color.WHITE);
             paint.setTextSize(15);
             c.drawText("X",273,25,paint);
 
-            // Practice board
-            paint.setColor(Color.rgb(145,95,48));
-            c.drawRoundRect(15,48,285,310,12,12,paint);
+            // Board
+            paint.setColor(Color.rgb(115,70,35));
+            c.drawRoundRect(15,48,285,310,14,14,paint);
 
             paint.setColor(Color.rgb(235,195,135));
             c.drawRoundRect(25,58,275,300,8,8,paint);
 
-            // Board center
-            paint.setColor(Color.rgb(180,130,75));
+            // Board markings
+            paint.setColor(Color.rgb(170,115,65));
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1);
+            paint.setStrokeWidth(2);
             c.drawCircle(150,175,35,paint);
+            c.drawCircle(150,175,8,paint);
+            c.drawRect(55,90,245,270,paint);
             paint.setStyle(Paint.Style.FILL);
 
-            // Striker
-            float sx = 150;
-            float sy = 265;
+            // Four pockets
+            for (float[] pocket : pockets) {
+                circle(c,pocket[0],pocket[1],15,
+                    Color.rgb(35,20,12));
+                circle(c,pocket[0],pocket[1],10,
+                    Color.BLACK);
+            }
 
-            paint.setColor(Color.BLUE);
-            c.drawCircle(sx,sy,15,paint);
+            // Selected pocket
+            int pi = nearestPocket();
+            float px = pockets[pi][0];
+            float py = pockets[pi][1];
 
-            paint.setColor(Color.WHITE);
-            paint.setTextSize(10);
-            c.drawText("STRIKER",125,291,paint);
+            // Coin to pocket guide
+            line(c,targetX,targetY,px,py,
+                 Color.CYAN,3);
 
-            // Aim direction
-            float dx = (float)Math.cos(angle);
-            float dy = (float)Math.sin(angle);
+            // Contact point calculation
+            float vx = px-targetX;
+            float vy = py-targetY;
+            float len = (float)Math.hypot(vx,vy);
 
-            float endX = sx + dx * 175;
-            float endY = sy + dy * 175;
+            if (len > 0) {
+                float ux = vx/len;
+                float uy = vy/len;
 
-            line(c,sx,sy,endX,endY,
-                 Color.GREEN,3);
+                float hitX = targetX-ux*(R+SR);
+                float hitY = targetY-uy*(R+SR);
+
+                // Striker to contact point
+                line(c,strikerX,strikerY,
+                     hitX,hitY,Color.GREEN,3);
+
+                // Contact marker
+                circle(c,hitX,hitY,4,Color.WHITE);
+            }
 
             // Target coin
-            paint.setColor(Color.YELLOW);
-            c.drawCircle(targetX,targetY,12,paint);
+            circle(c,targetX,targetY,R,Color.YELLOW);
+            circle(c,targetX,targetY,5,
+                Color.rgb(170,100,0));
 
-            paint.setColor(Color.BLACK);
-            paint.setTextSize(9);
-            c.drawText("T",targetX-3,targetY+3,paint);
+            // Striker
+            circle(c,strikerX,strikerY,SR,Color.BLUE);
+            circle(c,strikerX,strikerY,5,Color.WHITE);
 
-            // Manual collision alignment estimate
-            float vx = targetX-sx;
-            float vy = targetY-sy;
+            // Labels
+            paint.setColor(Color.WHITE);
+            paint.setTextSize(10);
+            c.drawText("STRIKER",strikerX-22,strikerY+27,paint);
+            c.drawText("COIN",targetX-13,targetY-18,paint);
 
-            float projection = vx*dx + vy*dy;
-            float cross = Math.abs(vx*dy-vy*dx);
+            paint.setTextSize(11);
+            paint.setColor(Color.GREEN);
+            c.drawText("GREEN: STRIKER AIM",15,325,paint);
 
-            if (projection > 0 && cross < 22) {
-
-                float hitX = sx + dx*projection;
-                float hitY = sy + dy*projection;
-
-                line(c,hitX,hitY,
-                     hitX+dx*90,hitY+dy*90,
-                     Color.CYAN,3);
-
-                paint.setColor(Color.GREEN);
-                paint.setTextSize(11);
-                c.drawText("TARGET ALIGNED",80,325,paint);
-
-            } else {
-                paint.setColor(Color.WHITE);
-                paint.setTextSize(11);
-                c.drawText("DRAG TO AIM / MOVE TARGET",55,325,paint);
-            }
+            paint.setColor(Color.CYAN);
+            c.drawText("CYAN: COIN TO POCKET",155,325,paint);
         }
 
+        @Override
         public boolean onTouchEvent(MotionEvent e) {
+            float x=e.getX();
+            float y=e.getY();
 
-            float x = e.getX();
-            float y = e.getY();
+            if (e.getAction()==MotionEvent.ACTION_DOWN) {
 
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-
-                if (x > 255 && y < 45) {
+                if (x>255 && y<45) {
                     stopSelf();
                     return true;
                 }
 
-                movingTarget =
-                    Math.hypot(x-targetX,y-targetY) < 30;
+                if (Math.hypot(x-strikerX,y-strikerY)<28) {
+                    moving=1;
+                } else if (Math.hypot(
+                    x-targetX,y-targetY)<28) {
+                    moving=2;
+                } else {
+                    moving=0;
+                }
 
                 return true;
             }
 
-            if (e.getAction() == MotionEvent.ACTION_MOVE) {
+            if (e.getAction()==MotionEvent.ACTION_MOVE) {
 
-                if (movingTarget) {
-                    targetX = Math.max(35,Math.min(265,x));
-                    targetY = Math.max(65,Math.min(295,y));
-                } else {
-                    angle = (float)Math.atan2(
-                        y-265,x-150
-                    );
+                if (moving==1) {
+                    strikerX=Math.max(45,Math.min(255,x));
+                    strikerY=Math.max(85,Math.min(280,y));
+                }
+
+                if (moving==2) {
+                    targetX=Math.max(50,Math.min(250,x));
+                    targetY=Math.max(85,Math.min(275,y));
                 }
 
                 invalidate();
+                return true;
+            }
+
+            if (e.getAction()==MotionEvent.ACTION_UP) {
+                moving=0;
                 return true;
             }
 
